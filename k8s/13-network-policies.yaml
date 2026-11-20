@@ -114,20 +114,23 @@ spec:
     matchLabels:
       app: redis
   policyTypes:
-    - Ingress
+  - Ingress
   ingress:
-    - from:
-        - podSelector:
-            matchExpressions:
-              - key: app
-                operator: In
-                values:
-                  - api-gateway
-                  - catalog-service
-                  - analytics-service
-      ports:
-        - protocol: TCP
-          port: 6379
+  - from:
+    - podSelector:
+        matchExpressions:
+        - key: app
+          operator: In
+          values:
+          - api-gateway
+          - auth-service
+          - catalog-service
+          - workout-service
+          - session-service
+          - analytics-service
+    ports:
+    - protocol: TCP
+      port: 6379
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
