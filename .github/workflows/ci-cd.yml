@@ -13,17 +13,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - api-gateway
-          - auth-service
-          - catalog-service
-          - workout-service
+        include:
+          - service: config-server
+            type: java
+          - service: api-gateway
+            type: java
+          - service: auth-service
+            type: java
+          - service: catalog-service
+            type: java
+          - service: workout-service
+            type: java
+          - service: session-service
+            type: java
+          #- service: analytics-service
+            #type: python
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 21 (Eclipse Temurin)
+        if: matrix.type == 'java'
         uses: actions/setup-java@v4
         with:
           java-version: '21'
@@ -31,8 +42,24 @@ jobs:
           cache: 'maven'
 
       - name: Compile and Run JUnit 5 + Mockito Tests
+        if: matrix.type == 'java'
         working-directory: ./${{ matrix.service }}
         run: mvn clean test -B
+
+      - name: Set up Python 3.12
+        if: matrix.type == 'python'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: ./${{ matrix.service }}/requirements.txt
+
+      - name: Install Dependencies and Run Pytest
+        if: matrix.type == 'python'
+        working-directory: ./${{ matrix.service }}
+        run: |
+          pip install -r requirements.txt
+          pytest
 
   docker-build:
     name: Validate Docker Multi-Stage Builds
@@ -56,15 +83,25 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         service:
+          - config-server
           - api-gateway
           - auth-service
           - catalog-service
           - workout-service
+          - session-service
+          # - analytics-service
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -77,5 +114,10 @@ jobs:
         with:
           context: ./${{ matrix.service }}
           file: ./${{ matrix.service }}/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
-          tags: jamilguzman/myfitness-${{ matrix.service }}:latest
+          tags: |
+            jamilguzman/myfitness-${{ matrix.service }}:latest
+            jamilguzman/myfitness-${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

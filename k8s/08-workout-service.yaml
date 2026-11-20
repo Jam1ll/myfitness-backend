@@ -1,28 +1,26 @@
-#
-# Workout Microservice
-#
-
-# Internal Service
 apiVersion: v1
 kind: Service
 metadata:
   name: workout-service
 spec:
+  type: ClusterIP
   selector:
     app: workout-service
   ports:
     - port: 8080
       targetPort: 8080
 ---
-# Deployment managing user routines and weekly programs
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: workout-service-deployment
 spec:
-  replicas: 1
+  replicas: 2
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: workout-service
@@ -39,14 +37,18 @@ spec:
             - containerPort: 8080
           resources:
             requests:
-              memory: "256Mi"
-              cpu: "100m"
-            limits:
               memory: "512Mi"
+              cpu: "200m"
+            limits:
+              memory: "1Gi"
               cpu: "500m"
           env:
+            - name: SPRING_CONFIG_IMPORT
+              value: "optional:configserver:http://config-server:8888"
             - name: SPRING_CLOUD_CONFIG_LABEL
               value: "main"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75.0"
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres-db:5432/myfitness_workout"
             - name: DB_USER
@@ -56,19 +58,40 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: SPRING_DATASOURCE_PASSWORD
+            - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+              value: "5"
             - name: MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT
               value: "http://zipkin:9411/api/v2/spans"
-          
-          # Lowered initial delay from 180 to 30 for faster readiness
+            - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
+              value: "0.1"
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8080
-            initialDelaySeconds: 60
+            initialDelaySeconds: 45
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
               port: 8080
-            initialDelaySeconds: 60
+            initialDelaySeconds: 30
             periodSeconds: 10
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: workout-service-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: workout-service-deployment
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

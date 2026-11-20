@@ -1,28 +1,26 @@
-#
-# Authentication Microservice
-#
-
-# Internal Service
 apiVersion: v1
 kind: Service
 metadata:
   name: auth-service
 spec:
+  type: ClusterIP
   selector:
     app: auth-service
   ports:
     - port: 8080
       targetPort: 8080
 ---
-# Deployment handling logins, Google OAuth, and JWT generation
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: auth-service-deployment
 spec:
-  replicas: 1
+  replicas: 2
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: auth-service
@@ -39,14 +37,16 @@ spec:
             - containerPort: 8080
           resources:
             requests:
-              memory: "256Mi"
-              cpu: "100m"
-            limits:
               memory: "512Mi"
+              cpu: "200m"
+            limits:
+              memory: "1Gi"
               cpu: "500m"
-          
-          # Environment variables mapping DB credentials and JWT key from secrets
           env:
+            - name: SPRING_CONFIG_IMPORT
+              value: "optional:configserver:http://config-server:8888"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75.0"
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres-db:5432/myfitness_auth"
             - name: DB_USER
@@ -56,25 +56,31 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: SPRING_DATASOURCE_PASSWORD
+            - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+              value: "5"
             - name: JWT_SECRET_KEY
               valueFrom:
                 secretKeyRef:
                   name: app-secrets
                   key: JWT_SECRET_KEY
             - name: GOOGLE_CLIENT_ID
-              value: "224354018487-ud6fusgsg312ksujl9uc9nmcu1ct5ds0.apps.googleusercontent.com"
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: GOOGLE_CLIENT_ID
             - name: MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT
               value: "http://zipkin:9411/api/v2/spans"
-          
+            - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
+              value: "0.1"
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8080
-            initialDelaySeconds: 20
+            initialDelaySeconds: 30
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
               port: 8080
-            initialDelaySeconds: 20
+            initialDelaySeconds: 25
             periodSeconds: 10

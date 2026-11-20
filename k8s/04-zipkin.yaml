@@ -1,20 +1,15 @@
-#
-# Zipkin Distributed Tracing
-#
-
-# Internal Service for Zipkin
 apiVersion: v1
 kind: Service
 metadata:
   name: zipkin
 spec:
+  type: ClusterIP
   selector:
     app: zipkin
   ports:
     - port: 9411
       targetPort: 9411
 ---
-# Deployment for trace collection and monitoring
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -36,6 +31,9 @@ spec:
           image: openzipkin/zipkin
           ports:
             - containerPort: 9411
+          env:
+            - name: MEM_MAX_SPANS
+              value: "50000"
           resources:
             requests:
               memory: "256Mi"

@@ -1,0 +1,27 @@
+# Comenta todo el bloque de ClusterIssuer (letsencrypt-prod) arriba o abajo en el archivo
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: myfitness-ingress
+  namespace: default # usa tu namespace real
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"  <-- comentada
+spec:
+  ingressClassName: nginx
+  # tls:                                                 <-- comentada
+  #   - hosts:
+  #       - api.zielrep.app
+  #     secretName: zielrep-tls
+  rules:
+    - host: api.zielrep.app
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway # conserva el nombre exacto de tu servicio
+                port:
+                  number: 8080     # conserva tu puerto exacto

@@ -1,20 +1,15 @@
-#
-# Catalog Microservice
-#
-
-# Internal Service
 apiVersion: v1
 kind: Service
 metadata:
   name: catalog-service
 spec:
+  type: ClusterIP
   selector:
     app: catalog-service
   ports:
     - port: 8080
       targetPort: 8080
 ---
-# Deployment managing exercise catalog metadata
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,7 +17,10 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: catalog-service
@@ -40,11 +38,15 @@ spec:
           resources:
             requests:
               memory: "256Mi"
-              cpu: "100m"
+              cpu: "150m"
             limits:
               memory: "512Mi"
               cpu: "500m"
           env:
+            - name: SPRING_CONFIG_IMPORT
+              value: "optional:configserver:http://config-server:8888"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75.0"
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres-db:5432/myfitness_catalog"
             - name: DB_USER
@@ -54,17 +56,23 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: SPRING_DATASOURCE_PASSWORD
+            - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+              value: "5"
+            - name: SPRING_DATA_REDIS_HOST
+              value: "redis"
             - name: MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT
               value: "http://zipkin:9411/api/v2/spans"
+            - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
+              value: "0.1"
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8080
-            initialDelaySeconds: 20
+            initialDelaySeconds: 30
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
               port: 8080
-            initialDelaySeconds: 20
+            initialDelaySeconds: 25
             periodSeconds: 10
