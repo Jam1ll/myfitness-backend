@@ -1,5 +1,7 @@
 # MyFitness Backend
 
+[Click here to go to the frontend repo](https://github.com/Jam1ll/myfitness-mobile)
+
 A robust backend architecture for a fitness tracking application. This project is built using a **Microservices Architecture** with **Spring Boot 4.1.x**, fully containerized, and orchestrated via **Docker Compose** for local development and **Kubernetes (K8s)** for production-grade deployments.
 
 The primary goal of this repository is to demonstrate a scalable, resilient, secure, and highly observable backend system that implements cloud-native patterns, event-driven communication, and professional infrastructure management.
